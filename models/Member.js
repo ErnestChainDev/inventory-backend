@@ -1,10 +1,10 @@
 const mongoose = require('mongoose');
 
-const guestSchema = new mongoose.Schema(
+const memberSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, 'Guest name is required'],
+      required: [true, 'Member name is required'],
       trim: true,
       minlength: [2, 'Name must be at least 2 characters'],
     },
@@ -15,18 +15,12 @@ const guestSchema = new mongoose.Schema(
       lowercase: true,
       match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email'],
     },
-    phone: {
-      type: String,
-      required: [true, 'Phone number is required'],
-      trim: true,
-    },
-    address: {
-      type: String,
-      required: [true, 'Address is required'],
-      trim: true,
+    joinedAt: {
+      type: Date,
+      default: Date.now,
     },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Guest', guestSchema);
+module.exports = mongoose.model('Member', memberSchema);
