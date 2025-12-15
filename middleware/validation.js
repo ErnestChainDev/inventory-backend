@@ -1,159 +1,248 @@
-// --- BOOK VALIDATION -------------------------------------------------
-const validateBookCreate = (req, res, next) => {
-  const { isbn, title, author, copies } = req.body;
-  if (!isbn || !title || !author || copies === undefined) {
-    return res.status(400).json({
-      success: false,
-      message: 'Please provide isbn, title, author and copies',
-    });
-  }
-  if (typeof copies !== 'number' || copies < 0) {
-    return res.status(400).json({
-      success: false,
-      message: 'Copies must be a non‑negative number',
-    });
-  }
-  next();
-};
+/**
+ * Request validation middleware for Inventory/Store
+ */
 
-const validateBookUpdate = (req, res, next) => {
-  const { copies } = req.body;
-  if (copies !== undefined && (typeof copies !== 'number' || copies < 0)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Copies must be a non‑negative number',
-    });
-  }
-  next();
-};
+// Validate required fields
+const validateRequired = (fields) => {
+  return (req, res, next) => {
+    const missingFields = [];
 
-// --- MEMBER VALIDATION -----------------------------------------------
-const validateMemberCreate = (req, res, next) => {
-  const { name, email } = req.body;
-  if (!name || !email) {
-    return res.status(400).json({
-      success: false,
-      message: 'Please provide name and email',
+    fields.forEach(field => {
+      if (!req.body[field] || req.body[field].toString().trim() === '') {
+        missingFields.push(field);
+      }
     });
-  }
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid email address',
-    });
-  }
-  next();
-};
 
-const validateMemberUpdate = (req, res, next) => {
-  const { email, name } = req.body;
-  if (email) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (missingFields.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid email address',
+        message: `Missing required fields: ${missingFields.join(', ')}`,
       });
     }
+
+    next();
+  };
+};
+
+// Validate product creation
+const validateProductCreate = (req, res, next) => {
+  const { sku, name, price, stock } = req.body;
+
+  if (!sku || !name || price === undefined || stock === undefined) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide sku, name, price, and stock',
+    });
   }
+
+  if (typeof price !== 'number' || price <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Price must be a positive number',
+    });
+  }
+
+  if (typeof stock !== 'number' || stock < 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Stock must be a non-negative number',
+    });
+  }
+
+  if (sku.trim().length < 3) {
+    return res.status(400).json({
+      success: false,
+      message: 'SKU must be at least 3 characters',
+    });
+  }
+
+  next();
+};
+
+// Validate product update
+const validateProductUpdate = (req, res, next) => {
+  const { price, stock } = req.body;
+
+  if (price !== undefined && (typeof price !== 'number' || price <= 0)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Price must be a positive number',
+    });
+  }
+
+  if (stock !== undefined && (typeof stock !== 'number' || stock < 0)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Stock must be a non-negative number',
+    });
+  }
+
+  next();
+};
+
+// Validate supplier creation
+const validateSupplierCreate = (req, res, next) => {
+  const { name, contact } = req.body;
+
+  if (!name || !contact) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide name and contact information',
+    });
+  }
+
+  if (name.trim().length < 2) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name must be at least 2 characters',
+    });
+  }
+
+  if (contact.trim().length < 5) {
+    return res.status(400).json({
+      success: false,
+      message: 'Contact information must be at least 5 characters',
+    });
+  }
+
+  next();
+};
+
+// Validate supplier update
+const validateSupplierUpdate = (req, res, next) => {
+  const { name, contact } = req.body;
+
   if (name && name.trim().length < 2) {
     return res.status(400).json({
       success: false,
       message: 'Name must be at least 2 characters',
     });
   }
+
+  if (contact && contact.trim().length < 5) {
+    return res.status(400).json({
+      success: false,
+      message: 'Contact information must be at least 5 characters',
+    });
+  }
+
   next();
 };
 
-// --- LOAN VALIDATION -------------------------------------------------
-const validateLoanCreate = (req, res, next) => {
-  const { memberId, bookId, loanedAt, dueAt } = req.body;
-  if (!memberId || !bookId || !loanedAt || !dueAt) {
+// Validate order creation
+const validateOrderCreate = (req, res, next) => {
+  const { items, supplierId } = req.body;
+
+  console.log('🔍 Validating order creation:', { items, supplierId });
+
+  // Required fields check
+  if (!supplierId) {
+    return res.status(400).json({ success: false, message: 'supplierId is required' });
+  }
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
       success: false,
-      message: 'memberId, bookId, loanedAt and dueAt are required',
+      message: 'Order must have at least one item',
     });
   }
-  const loaned = new Date(loanedAt);
-  const due = new Date(dueAt);
-  if (isNaN(loaned) || isNaN(due)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid date format (use ISO string or YYYY‑MM‑DD)',
-    });
+
+  // Validate each item
+  for (const [index, item] of items.entries()) {
+    if (!item.productId) {
+      return res.status(400).json({
+        success: false,
+        message: `Item ${index + 1}: productId is required`,
+      });
+    }
+
+    if (!item.quantity || item.quantity < 1) {
+      return res.status(400).json({
+        success: false,
+        message: `Item ${index + 1}: quantity must be at least 1`,
+      });
+    }
+
+    if (item.price !== undefined && (typeof item.price !== 'number' || item.price <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: `Item ${index + 1}: price must be a positive number`,
+      });
+    }
   }
-  if (due <= loaned) {
-    return res.status(400).json({
-      success: false,
-      message: 'Due date must be after loaned date',
-    });
-  }
+
+  console.log('✅ Order validation passed');
   next();
 };
 
-const mongoose = require('mongoose');
+// Validate order update
+const validateOrderUpdate = (req, res, next) => {
+  const { items, status } = req.body;
 
+  if (items && (!Array.isArray(items) || items.length === 0)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Order must have at least one item',
+    });
+  }
+
+  if (status && !['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Status must be one of: pending, confirmed, processing, shipped, delivered, cancelled',
+    });
+  }
+
+  next();
+};
+
+// Validate Mongo ID
 const validateMongoId = (req, res, next) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+  const { id } = req.params;
+  const mongoIdRegex = /^[0-9a-fA-F]{24}$/;
+
+  if (!mongoIdRegex.test(id)) {
     return res.status(400).json({
       success: false,
       message: 'Invalid ID format',
     });
   }
+
   next();
 };
 
-
-const validateLoanUpdate = (req, res, next) => {
-  const { loanedAt, dueAt, returnedAt } = req.body;
-  if (loanedAt && dueAt) {
-    const loaned = new Date(loanedAt);
-    const due = new Date(dueAt);
-    if (due <= loaned) {
-      return res.status(400).json({
-        success: false,
-        message: 'Due date must be after loaned date',
-      });
-    }
-  }
-  if (returnedAt && isNaN(new Date(returnedAt))) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid returnedAt date',
-    });
-  }
-  next();
-};
-
+// Validate Pagination
 const validatePagination = (req, res, next) => {
-  const { page, limit } = req.query;
+  const { page = 1, limit = 10 } = req.query;
 
-  if (page && (!Number.isInteger(Number(page)) || page < 1)) {
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+
+  if (isNaN(pageNum) || pageNum < 1) {
     return res.status(400).json({
       success: false,
-      message: 'Page must be a positive integer',
+      message: 'Page must be a positive number',
     });
   }
 
-  if (limit && (!Number.isInteger(Number(limit)) || limit < 1)) {
+  if (isNaN(limitNum) || limitNum < 1 || limitNum > 100) {
     return res.status(400).json({
       success: false,
-      message: 'Limit must be a positive integer',
+      message: 'Limit must be between 1 and 100',
     });
   }
 
   next();
 };
-
 
 module.exports = {
-  validateBookCreate,
-  validateBookUpdate,
-  validateMemberCreate,
-  validateMemberUpdate,
-  validateLoanCreate,
-  validateLoanUpdate,
+  validateRequired,
+  validateProductCreate,
+  validateProductUpdate,
+  validateSupplierCreate,
+  validateSupplierUpdate,
+  validateOrderCreate,
+  validateOrderUpdate,
   validateMongoId,
   validatePagination,
 };

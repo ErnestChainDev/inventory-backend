@@ -3,13 +3,13 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const connectDB = require('./config/database');
-const seedLibraryData = require('./utils/seedLibraryData');  // Changed variable name
+const seedData = require('./utils/seedData');
 const errorHandler = require('./middleware/errorHandler');
 
-// Route imports - CHANGED TO LIBRARY ROUTES
-const bookRoutes = require('./routes/bookRoutes');      // Changed from roomRoutes
-const memberRoutes = require('./routes/memberRoutes');  // Changed from guestRoutes
-const loanRoutes = require('./routes/loanRoutes');      // Changed from bookingRoutes
+// Route imports
+const productRoutes = require('./routes/productRoutes');
+const supplierRoutes = require('./routes/supplierRoutes');
+const orderRoutes = require('./routes/orderRoutes');
 
 const app = express();
 
@@ -31,7 +31,7 @@ connectDB().then(() => {
 app.use(cors({
   origin: (process.env.CORS_ORIGIN || '*').split(','),
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
@@ -54,27 +54,27 @@ app.use((req, res, next) => {
 });
 
 // ============================
-// SEED DATABASE (OPTIONAL) - CHANGED TO LIBRARY SEED
+// SEED DATABASE (OPTIONAL)
 // ============================
-if (process.env.SEED_LIBRARY === 'true') {  // Changed variable
-  console.log('🌱 Seeding library database...');
-  seedLibraryData().catch(err => console.error('❌ Library seeding failed:', err));
+if (process.env.SEED_DATABASE === 'true') {
+  console.log('🌱 Seeding inventory database...');
+  seedData().catch(err => console.error('❌ Seeding failed:', err));
 }
 
 // ============================
-// ROOT ROUTE - UPDATED MESSAGE
+// ROOT ROUTE
 // ============================
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Library Management API',
+    message: 'Inventory Management API',
     version: '1.0.0',
     documentation: 'Visit /api/health to verify API status',
   });
 });
 
 // ============================
-// SERVER HEALTH CHECK - UPDATED MESSAGE
+// SERVER HEALTH CHECK
 // ============================
 app.get('/health', (req, res) => {
   res.status(200).json({
@@ -92,54 +92,57 @@ app.get('/health', (req, res) => {
 });
 
 // ============================
-// API HEALTH CHECK - UPDATED ENDPOINTS LIST
+// API HEALTH CHECK
 // ============================
 app.get('/api/health', (req, res) => {
   const PORT = process.env.PORT || 5000;
 
   res.status(200).json({
     success: true,
-    message: 'Library Management API is healthy',
+    message: 'Inventory API is healthy',
     status: 'operational',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     environment: process.env.NODE_ENV,
     baseURL: `http://localhost:${PORT}/api`,
     endpoints: {
-      books: {
-        list: 'GET /api/books',
-        create: 'POST /api/books',
-        get: 'GET /api/books/:id',
-        update: 'PUT /api/books/:id',
-        delete: 'DELETE /api/books/:id',
+      products: {
+        list: 'GET /api/products',
+        create: 'POST /api/products',
+        get: 'GET /api/products/:id',
+        update: 'PUT /api/products/:id',
+        delete: 'DELETE /api/products/:id',
+        updateStock: 'PATCH /api/products/:id/stock',
       },
-      members: {
-        list: 'GET /api/members',
-        create: 'POST /api/members',
-        get: 'GET /api/members/:id',
-        update: 'PUT /api/members/:id',
-        delete: 'DELETE /api/members/:id',
+      suppliers: {
+        list: 'GET /api/suppliers',
+        create: 'POST /api/suppliers',
+        get: 'GET /api/suppliers/:id',
+        update: 'PUT /api/suppliers/:id',
+        delete: 'DELETE /api/suppliers/:id',
+        orders: 'GET /api/suppliers/:id/orders',
       },
-      loans: {
-        list: 'GET /api/loans',
-        create: 'POST /api/loans',
-        get: 'GET /api/loans/:id',
-        update: 'PUT /api/loans/:id',
-        delete: 'DELETE /api/loans/:id',
+      orders: {
+        list: 'GET /api/orders',
+        create: 'POST /api/orders',
+        get: 'GET /api/orders/:id',
+        update: 'PUT /api/orders/:id',
+        delete: 'DELETE /api/orders/:id',
+        updateStatus: 'PATCH /api/orders/:id/status',
       },
     },
   });
 });
 
 // ============================
-// API ROUTES - CHANGED TO LIBRARY ROUTES
+// API ROUTES
 // ============================
-app.use('/api/books', bookRoutes);
-app.use('/api/members', memberRoutes);
-app.use('/api/loans', loanRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/suppliers', supplierRoutes);
+app.use('/api/orders', orderRoutes);
 
 // ============================
-// 404 HANDLER - UPDATED AVAILABLE ROUTES
+// 404 HANDLER
 // ============================
 app.use((req, res) => {
   res.status(404).json({
@@ -149,27 +152,6 @@ app.use((req, res) => {
       health: 'GET /health',
       apiHealth: 'GET /api/health',
       documentation: 'GET /',
-      books: {
-        list: 'GET /api/books',
-        create: 'POST /api/books',
-        get: 'GET /api/books/:id',
-        update: 'PUT /api/books/:id',
-        delete: 'DELETE /api/books/:id',
-      },
-      members: {
-        list: 'GET /api/members',
-        create: 'POST /api/members',
-        get: 'GET /api/members/:id',
-        update: 'PUT /api/members/:id',
-        delete: 'DELETE /api/members/:id',
-      },
-      loans: {
-        list: 'GET /api/loans',
-        create: 'POST /api/loans',
-        get: 'GET /api/loans/:id',
-        update: 'PUT /api/loans/:id',
-        delete: 'DELETE /api/loans/:id',
-      },
     },
   });
 });
@@ -180,27 +162,23 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 // ============================
-// SERVER START - UPDATED CONSOLE MESSAGES
+// SERVER START
 // ============================
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`\n${'='.repeat(50)}`);
-  console.log(`🚀 Library Management Server running on port ${PORT}`);
+  console.log(`🚀 Inventory Management Server running on port ${PORT}`);
   console.log(`📡 Environment: ${process.env.NODE_ENV}`);
   console.log(`🌐 CORS Origin: ${process.env.CORS_ORIGIN || 'All origins'}`);
-  console.log(`📚 Database ready for library operations`);
+  console.log(`🗄️  Database ready for operations`);
   console.log(`${'='.repeat(50)}\n`);
   console.log(`📍 Available URLs:`);
   console.log(`   🏠 Home: http://localhost:${PORT}/`);
-  console.log(`   ❤️ Health: http://localhost:${PORT}/health`);
+  console.log(`   ❤️  Health: http://localhost:${PORT}/health`);
   console.log(`   🏥 API Health: http://localhost:${PORT}/api/health`);
   console.log(`📚 API Base URL: http://localhost:${PORT}/api`);
-  console.log(`📖 Library endpoints:`);
-  console.log(`   • Books:    http://localhost:${PORT}/api/books`);
-  console.log(`   • Members:  http://localhost:${PORT}/api/members`);
-  console.log(`   • Loans:    http://localhost:${PORT}/api/loans`);
-  console.log(`✨ Library API is ready for testing!`);
+  console.log(`✨ Inventory API is ready for testing!`);
   console.log(`${'='.repeat(50)}\n`);
 });
 
